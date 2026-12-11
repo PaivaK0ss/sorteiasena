@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Sorteia Sena</title>
+<meta name="claude:search" content="Aplicativo em português para grupos de bolão da Mega-Sena. Cadastre até 30 pessoas com duas dezenas cada e gere cartões de seis números sem repetição, usando apenas as dezenas cadastradas. Visual verde de bilhete lotérico.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#eef4f0;--surface:#fff;--ink:#12261c;--muted:#566b5f;--line:#cfdcd3;
+  --brand:#13805a;--brand-ink:#fff;--ball:#13805a;--ball-ink:#fff;--err:#a62a2a;--errbg:#fbe9e7;--okbg:#e2f3ea;--used:#dbe5de;
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0e1a14;--surface:#16271e;--ink:#e6f2ea;--muted:#9ab3a5;--line:#2a4236;
+  --brand:#3dc592;--brand-ink:#08241a;--ball:#3dc592;--ball-ink:#08241a;--err:#ff9d94;--errbg:#3a1f1c;--okbg:#17372a;--used:#2a4236;color-scheme:dark;}}
+:root[data-theme="dark"]{
+  --bg:#0e1a14;--surface:#16271e;--ink:#e6f2ea;--muted:#9ab3a5;--line:#2a4236;
+  --brand:#3dc592;--brand-ink:#08241a;--ball:#3dc592;--ball-ink:#08241a;--err:#ff9d94;--errbg:#3a1f1c;--okbg:#17372a;--used:#2a4236;color-scheme:dark;}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:980px;margin:0 auto;padding:24px 16px 48px;display:grid;gap:20px}
+h1{font-size:clamp(2rem,6vw,3.2rem);line-height:1;margin:8px 0 4px;font-weight:800;letter-spacing:-.02em}
+h2{font-size:1.15rem;margin:0 0 12px;font-weight:600}
+.sub{color:var(--muted);margin:0;max-width:60ch}
+section{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px}
+.row{display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:10px;align-items:end}
+label{display:grid;gap:4px;font-size:.9rem;color:var(--muted)}
+input{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-height:44px;width:100%}
+input:focus-visible,button:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+button{font:inherit;font-weight:600;border:0;border-radius:8px;min-height:44px;padding:0 20px;background:var(--brand);color:var(--brand-ink);cursor:pointer}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.sec{background:transparent;color:var(--brand);border:2px solid var(--brand)}
+button.ghost{background:transparent;color:var(--muted);border:1px solid var(--line);min-height:32px;padding:0 10px;font-weight:400;font-size:.85rem}
+.msg{margin-top:12px;padding:10px 12px;border-radius:8px;font-size:.95rem}
+.msg:empty{display:none}
+.msg.err{background:var(--errbg);color:var(--err)}
+.msg.ok{background:var(--okbg);color:var(--ink)}
+.count{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px;color:var(--muted)}
+.bar{flex:1;min-width:120px;height:8px;border-radius:99px;background:var(--used);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--brand);width:0;transition:width .25s}
+.people{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px}
+.people li{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.people .nm{flex:1;min-width:0;overflow-wrap:anywhere;font-weight:600}
+.ball{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--ball);color:var(--ball-ink);font-weight:800;font-variant-numeric:tabular-nums;font-size:.95rem}
+.empty{color:var(--muted);margin:0}
+.map{display:grid;grid-template-columns:repeat(10,1fr);gap:4px;margin-top:6px}
+.map button{min-height:0;min-width:0;padding:8px 0;border-radius:6px;font-weight:400;font-size:.85rem;background:var(--bg);color:var(--ink);border:1px solid var(--line);font-variant-numeric:tabular-nums}
+.map button:hover:not(:disabled){border-color:var(--brand)}
+.map button:disabled{opacity:.6;cursor:not-allowed}
+.map button.sel{background:var(--brand);color:var(--brand-ink);border-color:var(--brand);font-weight:800}
+.people li.editing{border-color:var(--brand);box-shadow:0 0 0 2px var(--brand)}
+.btns{display:flex;gap:8px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.maxbox{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-top:16px;padding:10px 12px;border-radius:8px;background:var(--okbg)}
+.maxbox button{min-height:32px;padding:0 12px;font-size:.9rem}
+.map button.u{background:var(--used);color:var(--muted);text-decoration:line-through}
+.gen{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+.gen label{flex:0 0 180px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px;margin-top:14px}
+.card{border:2px dashed var(--line);border-radius:12px;padding:10px 12px}
+.card small{display:block;color:var(--muted);margin-bottom:6px}
+.card div{display:flex;gap:6px;flex-wrap:wrap}
+@media (max-width:640px){.row{grid-template-columns:1fr 1fr}.row label:first-child{grid-column:1/-1}.btns{grid-column:1/-1}.btns button{flex:1}.gen label{flex:1 1 100%}.gen button{width:100%}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Sorteia Sena</h1>
+    <p class="sub">Cadastre as pessoas do grupo com duas dezenas cada. Depois, gere cartões de seis números usando só as dezenas cadastradas.</p>
+  </header>
+
+  <section aria-labelledby="t1">
+    <h2 id="t1">Cadastrar participante</h2>
+    <div class="row">
+      <label>Nome<input id="nome" type="text" maxlength="40" autocomplete="off"></label>
+      <label>Dezena 1<input id="d1" type="number" min="1" max="60" step="1" inputmode="numeric"></label>
+      <label>Dezena 2<input id="d2" type="number" min="1" max="60" step="1" inputmode="numeric"></label>
+      <div class="btns"><button id="add" type="button">Adicionar</button><button id="cancel" class="sec" type="button" hidden>Cancelar</button></div>
+    </div>
+    <div id="msgAdd" class="msg" role="status" aria-live="polite"></div>
+  </section>
+
+  <section aria-labelledby="t2">
+    <h2 id="t2">Participantes</h2>
+    <div class="count"><strong id="cnt">0 de 30 cadastrados</strong><span id="vagas">30 vagas disponíveis</span><div class="bar"><i id="bar"></i></div></div>
+    <ul id="lista" class="people"></ul>
+    <p id="vazio" class="empty">Nenhum participante cadastrado ainda.</p>
+    <div class="tools">
+      <button id="expPart" class="sec" type="button" disabled>Exportar participantes (CSV)</button>
+      <button id="impPart" class="sec" type="button">Importar participantes (CSV)</button>
+      <input id="arq" type="file" accept=".csv,text/csv,text/plain" hidden>
+    </div>
+    <p class="sub" style="margin-top:8px;font-size:.9rem">A tabela exportada pode ser aberta no Excel ou Planilhas e lida de volta aqui. Importar substitui a lista atual.</p>
+    <div id="msgTab" class="msg" role="status" aria-live="polite"></div>
+    <h2 style="margin-top:18px">Dezenas de 1 a 60</h2>
+    <p class="sub">Clique em uma dezena livre para usá-la no próximo cadastro. As já escolhidas ficam riscadas e não podem ser clicadas.</p>
+    <div id="map" class="map" aria-label="Mapa das dezenas de 1 a 60"></div>
+  </section>
+
+  <section aria-labelledby="t3">
+    <h2 id="t3">Cartões gerados</h2>
+    <div id="out"><p class="empty">Os cartões aparecerão aqui.</p></div>
+    <div class="maxbox"><span id="maxinfo"></span><button id="usarMax" class="sec" type="button" hidden>Usar máximo</button></div>
+    <div class="gen" style="margin-top:16px">
+      <label>Quantidade de cartões<input id="qtd" type="number" min="1" max="5000" step="1" inputmode="numeric" value="10"></label>
+      <button id="gerar" type="button">Gerar Cartões</button>
+      <button id="exportar" class="sec" type="button" disabled>Exportar Cartões (PDF)</button>
+    </div>
+    <div id="msgGen" class="msg" role="status" aria-live="polite"></div>
+  </section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+(function(){
+  var MAX_PESSOAS = 30, MAX_CARTOES = 5000;
+  var pessoas = [], ultimos = [], dl = { save: nativeSave }, editIdx = -1;           // {nome, dezenas:[a,b]}
+  var $ = function(id){ return document.getElementById(id); };
+  var pad = function(n){ return (n < 10 ? "0" : "") + n; };
+
+  function msg(el, texto, tipo){ el.className = "msg" + (texto ? " " + tipo : ""); el.textContent = texto || ""; }
+  function usadas(ig){ var m = {}; pessoas.forEach(function(p, i){ if (i === ig) return; p.dezenas.forEach(function(d){ m[d] = p.nome; }); }); return m; }
+
+  function nomeUnico(base){
+    var existentes = pessoas.filter(function(p, i){ return i !== editIdx; }).map(function(p){ return p.nome.toLowerCase(); });
+    if (existentes.indexOf(base.toLowerCase()) === -1) return base;
+    var n = 2;
+    while (existentes.indexOf((base + " " + n).toLowerCase()) !== -1) n++;
+    return base + " " + n;
+  }
+
+  function lerDezena(v, rotulo){
+    v = String(v).trim();
+    if (v === "") return { erro: "Informe a " + rotulo + "." };
+    if (!/^\d+$/.test(v)) return { erro: "A " + rotulo + " deve ser um número inteiro entre 1 e 60." };
+    var n = parseInt(v, 10);
+    if (n < 1 || n > 60) return { erro: "A " + rotulo + " (" + n + ") está fora do intervalo. Use um número de 1 a 60." };
+    return { n: n };
+  }
+
+  function adicionar(){
+    var m = $("msgAdd");
+    if (editIdx < 0 && pessoas.length >= MAX_PESSOAS) return msg(m, "Limite de 30 participantes atingido. Não é possível cadastrar mais pessoas.", "err");
+    var base = $("nome").value.trim().replace(/\s+/g, " ");
+    if (!base) return msg(m, "Informe o nome do participante.", "err");
+    var a = lerDezena($("d1").value, "dezena 1"); if (a.erro) return msg(m, a.erro, "err");
+    var b = lerDezena($("d2").value, "dezena 2"); if (b.erro) return msg(m, b.erro, "err");
+    if (a.n === b.n) return msg(m, "As duas dezenas são iguais (" + pad(a.n) + "). Escolha dois números diferentes.", "err");
+    var u = usadas(editIdx);
+    var rep = [a.n, b.n].filter(function(n){ return u[n] !== undefined; });
+    if (rep.length) {
+      var txt = rep.map(function(n){ return pad(n) + " (de " + u[n] + ")"; }).join(" e ");
+      return msg(m, (rep.length > 1 ? "Os números " : "O número ") + txt + (rep.length > 1 ? " já estão cadastrados" : " já está cadastrado") + ". Substitua " + (rep.length > 1 ? "-os" : "-o") + " por outro.", "err");
+    }
+    var nome = nomeUnico(base);
+    var reg = { nome: nome, dezenas: [a.n, b.n].sort(function(x, y){ return x - y; }) };
+    var editando = editIdx >= 0, tinha = ultimos.length > 0;
+    if (editando) pessoas[editIdx] = reg; else pessoas.push(reg);
+    editIdx = -1;
+    var renomeado = nome !== base;
+    $("nome").value = ""; $("d1").value = ""; $("d2").value = ""; $("nome").focus();
+    limparCartoes();
+    render();
+    msg(m, (editando ? "Participante atualizado" : "Participante adicionado") + (renomeado ? " como “" + nome + "”, pois já existia um cadastro com esse nome" : ": " + nome) + "." + (editando && tinha ? " Os cartões gerados foram descartados, pois dependem das dezenas cadastradas." : ""), "ok");
+  }
+
+  function remover(i){
+    var p = pessoas.splice(i, 1)[0];
+    if (editIdx === i) { editIdx = -1; limparForm(); } else if (editIdx > i) editIdx--;
+    limparCartoes(); render();
+    msg($("msgAdd"), p.nome + " foi removido(a). Os cartões anteriores foram descartados.", "ok");
+  }
+
+  function limparCartoes(){ ultimos = []; $("exportar").disabled = true; $("out").innerHTML = '<p class="empty">Os cartões aparecerão aqui.</p>'; msg($("msgGen"), ""); }
+
+  function render(){
+    var n = pessoas.length, ul = $("lista");
+    ul.innerHTML = "";
+    pessoas.forEach(function(p, i){
+      var li = document.createElement("li");
+      var nm = document.createElement("span"); nm.className = "nm"; nm.textContent = p.nome;
+      li.appendChild(nm);
+      p.dezenas.forEach(function(d){ var s = document.createElement("span"); s.className = "ball"; s.textContent = pad(d); li.appendChild(s); });
+      var ed = document.createElement("button"); ed.type = "button"; ed.className = "ghost"; ed.textContent = "Editar";
+      ed.setAttribute("aria-label", "Editar " + p.nome);
+      ed.onclick = function(){ editar(i); };
+      li.appendChild(ed);
+      if (i === editIdx) li.className = "editing";
+      var bt = document.createElement("button"); bt.type = "button"; bt.className = "ghost"; bt.textContent = "Remover";
+      bt.setAttribute("aria-label", "Remover " + p.nome);
+      bt.onclick = function(){ remover(i); };
+      li.appendChild(bt); ul.appendChild(li);
+    });
+    $("vazio").style.display = n ? "none" : "";
+    $("cnt").textContent = n + " de " + MAX_PESSOAS + " cadastrados";
+    var v = MAX_PESSOAS - n;
+    $("vagas").textContent = v === 0 ? "Sem vagas disponíveis" : v + (v === 1 ? " vaga disponível" : " vagas disponíveis");
+    $("bar").style.width = (n / MAX_PESSOAS * 100) + "%";
+    $("expPart").disabled = !n;
+    atualizarMax();
+    var cheio = n >= MAX_PESSOAS && editIdx < 0;
+    $("add").textContent = editIdx >= 0 ? "Salvar alterações" : "Adicionar";
+    $("cancel").hidden = editIdx < 0;
+    $("t1").textContent = editIdx >= 0 ? "Editar participante" : "Cadastrar participante";
+    $("add").disabled = cheio;
+    ["nome", "d1", "d2"].forEach(function(id){ $(id).disabled = cheio; });
+    var u = usadas(editIdx), mp = $("map"); mp.innerHTML = ""; var sel = formSel();
+    for (var k = 1; k <= 60; k++) {
+      var s = document.createElement("button"); s.type = "button"; s.textContent = pad(k);
+      (function(num){ s.onclick = function(){ escolherDezena(num); }; })(k);
+      if (u[k] !== undefined) { s.className = "u"; s.disabled = true; s.title = "Escolhido por " + u[k]; }
+      else if (sel.indexOf(k) !== -1) { s.className = "sel"; s.title = "Selecionada no formulário"; }
+      else { s.title = "Clique para usar no próximo cadastro"; if (cheio) s.disabled = true; }
+      mp.appendChild(s);
+    }
+  }
+
+  // Número de combinações C(n,6)
+  function combinacoes(n){
+    if (n < 6) return 0;
+    var r = 1;
+    for (var i = 1; i <= 6; i++) r = r * (n - 6 + i) / i;
+    return Math.round(r);
+  }
+
+  function chave(c){ return c.join("-"); }
+
+  function sortear(pool, qtd){
+    var total = combinacoes(pool.length), resultado = [], vistos = new Set();
+    if (qtd * 2 > total) {
+      // Poucas combinações no total (< 2x a quantidade): enumera todas e embaralha.
+      var todas = [], idx = [0, 1, 2, 3, 4, 5], n = pool.length;
+      while (true) {
+        todas.push(idx.map(function(i){ return pool[i]; }));
+        var p = 5;
+        while (p >= 0 && idx[p] === n - 6 + p) p--;
+        if (p < 0) break;
+        idx[p]++;
+        for (var j = p + 1; j < 6; j++) idx[j] = idx[j - 1] + 1;
+      }
+      for (var i = todas.length - 1; i > 0; i--) {
+        var r = Math.floor(Math.random() * (i + 1)), t = todas[i]; todas[i] = todas[r]; todas[r] = t;
+      }
+      return todas.slice(0, qtd);
+    }
+    // Caso comum: sorteia e rejeita repetidas (chance de repetição baixa, pois qtd <= total/2).
+    while (resultado.length < qtd) {
+      var c = pool.slice(), pick = [];
+      for (var q = 0; q < 6; q++) pick.push(c.splice(Math.floor(Math.random() * c.length), 1)[0]);
+      pick.sort(function(x, y){ return x - y; });
+      var k = chave(pick);
+      if (!vistos.has(k)) { vistos.add(k); resultado.push(pick); }
+    }
+    return resultado;
+  }
+
+  function gerar(){
+    var m = $("msgGen");
+    if (!pessoas.length) return msg(m, "Cadastre ao menos um participante antes de gerar cartões.", "err");
+    var pool = []; pessoas.forEach(function(p){ p.dezenas.forEach(function(d){ pool.push(d); }); });
+    pool.sort(function(a, b){ return a - b; });
+    if (pool.length < 6) return msg(m, "Há apenas " + pool.length + " dezenas cadastradas. São necessárias pelo menos 6 (3 participantes) para formar um cartão.", "err");
+    var raw = $("qtd").value.trim();
+    if (!/^\d+$/.test(raw) || parseInt(raw, 10) < 1) return msg(m, "Informe uma quantidade de cartões inteira e maior que zero.", "err");
+    var qtd = parseInt(raw, 10);
+    if (qtd > MAX_CARTOES) return msg(m, "A quantidade máxima por geração é " + MAX_CARTOES + " cartões.", "err");
+    var total = combinacoes(pool.length);
+    if (qtd > total) return msg(m, "Com " + pool.length + " dezenas só existem " + total.toLocaleString("pt-BR") + " combinações possíveis, mas você pediu " + qtd.toLocaleString("pt-BR") + ". Reduza a quantidade ou cadastre mais participantes. Nenhum cartão foi gerado.", "err");
+
+    var cartoes = sortear(pool, qtd);
+    ultimos = cartoes; $("exportar").disabled = false;
+    var dono = usadas(), out = $("out"), frag = document.createDocumentFragment();
+    cartoes.forEach(function(c, i){
+      var el = document.createElement("div"); el.className = "card";
+      var sm = document.createElement("small"); sm.textContent = "Cartão " + (i + 1);
+      var box = document.createElement("div");
+      c.forEach(function(d){ var s = document.createElement("span"); s.className = "ball"; s.textContent = pad(d); s.title = dono[d]; box.appendChild(s); });
+      el.appendChild(sm); el.appendChild(box); frag.appendChild(el);
+    });
+    out.innerHTML = ""; var g = document.createElement("div"); g.className = "cards"; g.appendChild(frag); out.appendChild(g);
+    msg(m, qtd + (qtd === 1 ? " cartão gerado" : " cartões gerados") + " com sucesso, todos diferentes entre si. Passe o mouse sobre uma dezena para ver quem a escolheu.", "ok");
+  }
+
+  function nativeSave(o){
+    return new Promise(function(res, rej){
+      try {
+        var tipo = /\.pdf$/i.test(o.filename) ? "application/pdf" : "text/csv;charset=utf-8";
+        var url = URL.createObjectURL(new Blob([o.data], { type: tipo }));
+        var a = document.createElement("a");
+        a.href = url; a.download = o.filename; document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function(){ URL.revokeObjectURL(url); }, 5000);
+        res({ status: "saved" });
+      } catch (e) { rej(e); }
+    });
+  }
+
+  function atualizarMax(){
+    var d = pessoas.length * 2, t = combinacoes(d), el = $("maxinfo");
+    if (!pessoas.length) el.textContent = "Cadastre participantes para ver o número máximo de cartões.";
+    else if (d < 6) el.textContent = "Com " + d + " dezenas ainda não é possível formar um cartão. Cadastre pelo menos 3 participantes.";
+    else el.textContent = "Máximo de cartões possíveis: " + t.toLocaleString("pt-BR") + " (" + pessoas.length + " pessoas, " + d + " dezenas). Cada geração aceita até " + MAX_CARTOES.toLocaleString("pt-BR") + " cartões.";
+    $("usarMax").hidden = t < 1;
+  }
+
+  function esc(s){
+    s = String(s);
+    if (/^[=+\-@]/.test(s)) s = "'" + s;
+    return /[;"\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+
+  function exportarPart(){
+    var m = $("msgTab");
+    if (!pessoas.length) return msg(m, "Cadastre participantes antes de exportar.", "err");
+    if (!dl) return msg(m, "A exportação de arquivos não está disponível nesta visualização.", "err");
+    var linhas = ["nome;dezena1;dezena2"];
+    pessoas.forEach(function(p){ linhas.push([esc(p.nome), p.dezenas[0], p.dezenas[1]].join(";")); });
+    dl.save({ filename: "sorteia-sena-participantes.csv", data: "\uFEFF" + linhas.join("\r\n") + "\r\n" }).then(function(){
+      msg(m, "Tabela de participantes exportada com sucesso.", "ok");
+    }).catch(function(e){
+      msg(m, e && e.code === "declined" ? "Exportação cancelada." : "Não foi possível exportar a tabela. Tente novamente.", "err");
+    });
+  }
+
+  function parseLinha(l, delim){
+    var campos = [], cur = "", q = false;
+    for (var i = 0; i < l.length; i++) {
+      var c = l.charAt(i);
+      if (q) { if (c === '"') { if (l.charAt(i + 1) === '"') { cur += '"'; i++; } else q = false; } else cur += c; }
+      else if (c === '"') q = true;
+      else if (c === delim) { campos.push(cur); cur = ""; }
+      else cur += c;
+    }
+    campos.push(cur);
+    return campos;
+  }
+
+  function importar(texto){
+    var m = $("msgTab");
+    var linhas = texto.replace(/^\uFEFF/, "").split(/\r\n|\n|\r/);
+    var primeira = linhas.filter(function(l){ return l.trim() !== ""; })[0];
+    if (!primeira) return msg(m, "O arquivo está vazio.", "err");
+    var delim = primeira.indexOf(";") !== -1 ? ";" : ",";
+    var novos = [], nomes = [], dono = {}, vistaCab = false;
+    for (var i = 0; i < linhas.length; i++) {
+      if (linhas[i].trim() === "") continue;
+      var nl = i + 1, c = parseLinha(linhas[i], delim);
+      if (!vistaCab && /^\s*(nome|name)\s*$/i.test(c[0])) { vistaCab = true; continue; }
+      vistaCab = true;
+      if (c.length < 3) return msg(m, "Linha " + nl + ": esperado nome e duas dezenas (nome;dezena1;dezena2). Nada foi importado.", "err");
+      var nome = c[0].trim().replace(/\s+/g, " ");
+      if (/^'[=+\-@]/.test(nome)) nome = nome.slice(1);
+      if (!nome) return msg(m, "Linha " + nl + ": o nome está vazio. Nada foi importado.", "err");
+      var a = lerDezena(c[1], "dezena 1"); if (a.erro) return msg(m, "Linha " + nl + ": " + a.erro + " Nada foi importado.", "err");
+      var b = lerDezena(c[2], "dezena 2"); if (b.erro) return msg(m, "Linha " + nl + ": " + b.erro + " Nada foi importado.", "err");
+      if (a.n === b.n) return msg(m, "Linha " + nl + ": as duas dezenas são iguais (" + pad(a.n) + "). Nada foi importado.", "err");
+      var rep = [a.n, b.n].filter(function(n){ return dono[n] !== undefined; });
+      if (rep.length) return msg(m, "Linha " + nl + ": a dezena " + pad(rep[0]) + " já foi usada por " + dono[rep[0]] + ". Nada foi importado.", "err");
+      if (novos.length >= MAX_PESSOAS) return msg(m, "O arquivo tem mais de " + MAX_PESSOAS + " participantes. Nada foi importado.", "err");
+      var nm = nome, k = 2;
+      while (nomes.indexOf(nm.toLowerCase()) !== -1) { nm = nome + " " + k; k++; }
+      nomes.push(nm.toLowerCase()); dono[a.n] = nm; dono[b.n] = nm;
+      novos.push({ nome: nm, dezenas: [a.n, b.n].sort(function(x, y){ return x - y; }) });
+    }
+    if (!novos.length) return msg(m, "Nenhum participante encontrado no arquivo.", "err");
+    pessoas = novos; editIdx = -1; limparForm(); limparCartoes(); render();
+    msg(m, novos.length + (novos.length === 1 ? " participante importado" : " participantes importados") + ". A lista anterior foi substituída.", "ok");
+  }
+
+  function formSel(){
+    return [$("d1").value, $("d2").value].map(function(v){ return /^\d+$/.test(v.trim()) ? parseInt(v, 10) : 0; }).filter(function(n){ return n >= 1 && n <= 60; });
+  }
+
+  function limparForm(){ $("nome").value = ""; $("d1").value = ""; $("d2").value = ""; }
+
+  function escolherDezena(n){
+    var m = $("msgAdd");
+    if (usadas(editIdx)[n] !== undefined) return;
+    if (editIdx < 0 && pessoas.length >= MAX_PESSOAS) return msg(m, "Limite de 30 participantes atingido. Não é possível cadastrar mais pessoas.", "err");
+    var a = $("d1").value.trim(), b = $("d2").value.trim();
+    if (parseInt(a, 10) === n || parseInt(b, 10) === n) return msg(m, "A dezena " + pad(n) + " já está selecionada no formulário.", "err");
+    if (a === "") $("d1").value = n;
+    else if (b === "") $("d2").value = n;
+    else { $("d1").value = b; $("d2").value = n; }
+    msg(m, "");
+    render();
+  }
+
+  function editar(i){
+    var p = pessoas[i];
+    editIdx = i;
+    $("nome").value = p.nome; $("d1").value = p.dezenas[0]; $("d2").value = p.dezenas[1];
+    msg($("msgAdd"), "Editando " + p.nome + ". Altere os campos e clique em “Salvar alterações”.", "ok");
+    render();
+    $("t1").scrollIntoView({ block: "start" });
+    $("nome").focus();
+  }
+
+  function cancelar(){
+    editIdx = -1; limparForm();
+    msg($("msgAdd"), "Edição cancelada. Nenhuma alteração foi salva.", "ok");
+    render();
+  }
+
+  function exportar(){
+    var m = $("msgGen");
+    if (!ultimos.length) return msg(m, "Gere os cartões antes de exportar.", "err");
+    if (!dl) return msg(m, "A exportação de arquivos não está disponível nesta visualização.", "err");
+    var J = window.jspdf && window.jspdf.jsPDF;
+    if (!J) return msg(m, "Não foi possível carregar o gerador de PDF. Verifique a conexão e tente de novo.", "err");
+    var doc = new J({ unit: "mm", format: "a4" }), W = 210, H = 297, M = 15, G = 6, colW = (W - 2 * M - G) / 2, rowH = 24, R = 4.2, y;
+    doc.setFont("helvetica", "bold"); doc.setFontSize(20); doc.setTextColor(19, 128, 90);
+    doc.text("Sorteia Sena", M, 20);
+    doc.setFont("helvetica", "normal"); doc.setFontSize(10); doc.setTextColor(80, 80, 80);
+    doc.text(ultimos.length + (ultimos.length === 1 ? " cartão" : " cartões") + " - gerado em " + new Date().toLocaleString("pt-BR"), M, 27);
+    y = 34;
+    ultimos.forEach(function(c, i){
+      var col = i % 2;
+      if (col === 0 && y + rowH > H - M) { doc.addPage(); y = M; }
+      var x = M + col * (colW + G);
+      doc.setDrawColor(150, 170, 160); doc.setLineWidth(0.4); doc.setLineDashPattern([1.5, 1.5], 0);
+      doc.roundedRect(x, y, colW, rowH - 3, 2, 2, "S"); doc.setLineDashPattern([], 0);
+      doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(90, 100, 95);
+      doc.text("Cartão " + (i + 1), x + 4, y + 6);
+      var step = (colW - 8 - 2 * R) / 5;
+      c.forEach(function(d, k){
+        var cx = x + 4 + R + k * step, cy = y + 14;
+        doc.setFillColor(19, 128, 90); doc.circle(cx, cy, R, "F");
+        doc.setFont("helvetica", "bold"); doc.setFontSize(10); doc.setTextColor(255, 255, 255);
+        doc.text(pad(d), cx, cy + 1.3, { align: "center" });
+      });
+      if (col === 1 || i === ultimos.length - 1) y += rowH;
+    });
+    if (y + 20 > H - M) { doc.addPage(); y = M; }
+    y += 4;
+    doc.setFont("helvetica", "bold"); doc.setFontSize(12); doc.setTextColor(19, 128, 90);
+    doc.text("Participantes e dezenas", M, y); y += 7;
+    doc.setFont("helvetica", "normal"); doc.setFontSize(10); doc.setTextColor(40, 40, 40);
+    pessoas.forEach(function(p){
+      if (y > H - M) { doc.addPage(); y = M; }
+      doc.text(p.nome + ": " + p.dezenas.map(pad).join(", "), M, y); y += 6;
+    });
+    var data;
+    try { data = doc.output("arraybuffer"); } catch (e) { return msg(m, "Não foi possível montar o PDF.", "err"); }
+    dl.save({ filename: "sorteia-sena-cartoes.pdf", data: data }).then(function(){
+      msg(m, "PDF exportado com sucesso.", "ok");
+    }).catch(function(e){
+      msg(m, e && e.code === "declined" ? "Exportação cancelada." : "Não foi possível exportar o PDF. Tente novamente.", "err");
+    });
+  }
+
+  $("exportar").hidden = false;
+  if (window.claude && window.claude.use) {
+    window.claude.use("downloads").then(function(d){ if (d) dl = d; }).catch(function(){});
+  }
+  $("exportar").onclick = exportar;
+  $("cancel").onclick = cancelar;
+  $("expPart").onclick = exportarPart;
+  $("impPart").onclick = function(){ $("arq").click(); };
+  $("usarMax").onclick = function(){ var t = combinacoes(pessoas.length * 2); if (t > 0) $("qtd").value = Math.min(t, MAX_CARTOES); };
+  $("arq").onchange = function(){
+    var f = this.files && this.files[0], inp = this;
+    if (!f) return;
+    if (f.size > 1000000) { inp.value = ""; return msg($("msgTab"), "O arquivo é grande demais. Use a tabela exportada por este aplicativo.", "err"); }
+    var r = new FileReader();
+    r.onload = function(){ importar(String(r.result)); inp.value = ""; };
+    r.onerror = function(){ inp.value = ""; msg($("msgTab"), "Não foi possível ler o arquivo.", "err"); };
+    r.readAsText(f, "utf-8");
+  };
+  ["d1", "d2"].forEach(function(id){ $(id).addEventListener("input", function(){ render(); }); });
+  $("add").onclick = adicionar;
+  $("gerar").onclick = gerar;
+  ["nome", "d1", "d2"].forEach(function(id){ $(id).addEventListener("keydown", function(e){ if (e.key === "Enter") adicionar(); }); });
+  render();
+})();
+</script>
+</body>
+</html>
