@@ -1,6 +1,6 @@
 (function(){
   var MAX_PESSOAS = 30, MAX_CARTOES = 5000, MIN_TAM = 6, MAX_TAM = 20, POR_PAGINA = 12;
-  var pessoas = [], ultimos = [], pagina = 1, dl = { save: nativeSave }, editIdx = -1;           // {nome, dezenas:[a,b]}
+  var pessoas = [], ultimos = [], pagina = 1, ultimoMin = 0, modalRetorno = null, dl = { save: nativeSave }, editIdx = -1;           // {nome, dezenas:[a,b]}
   var $ = function(id){ return document.getElementById(id); };
   var pad = function(n){ return (n < 10 ? "0" : "") + n; };
 
@@ -120,37 +120,60 @@
 
   function chave(c){ return c.join("-"); }
 
-  function sortear(pool, qtd, k){
-    var n = pool.length, total = combinacoes(n, k), resultado = [], vistos = new Set();
-    if (qtd * 2 > total) {
-      // Poucas combinações no total (< 2x a quantidade): enumera todas e embaralha.
-      var todas = [], idx = [];
-      for (var z = 0; z < k; z++) idx.push(z);
-      while (true) {
-        todas.push(idx.map(function(i){ return pool[i]; }));
-        var p = k - 1;
-        while (p >= 0 && idx[p] === n - k + p) p--;
-        if (p < 0) break;
-        idx[p]++;
-        for (var j = p + 1; j < k; j++) idx[j] = idx[j - 1] + 1;
-      }
-      for (var i = todas.length - 1; i > 0; i--) {
-        var r = Math.floor(Math.random() * (i + 1)), t = todas[i]; todas[i] = todas[r]; todas[r] = t;
-      }
-      return todas.slice(0, qtd);
+  function embaralhar(v){
+    for (var i = v.length - 1; i > 0; i--) {
+      var r = Math.floor(Math.random() * (i + 1)), t = v[i]; v[i] = v[r]; v[r] = t;
     }
-    // Caso comum: sorteia e rejeita repetidas (chance de repetição baixa, pois qtd <= total/2).
-    while (resultado.length < qtd) {
-      var c = pool.slice(), pick = [];
-      for (var q = 0; q < k; q++) pick.push(c.splice(Math.floor(Math.random() * c.length), 1)[0]);
-      pick.sort(function(x, y){ return x - y; });
-      var ch = chave(pick);
-      if (!vistos.has(ch)) { vistos.add(ch); resultado.push(pick); }
-    }
-    return resultado;
+    return v;
   }
 
-  function gerar(){
+  // Sorteia qtd cartões distintos de k dezenas, garantindo que TODAS as dezenas do pool
+  // apareçam em pelo menos um cartão (exige qtd >= ceil(pool.length / k)).
+  function sortear(pool, qtd, k){
+    var n = pool.length, total = combinacoes(n, k), vistos = new Set(), cobertura = [];
+    var asc = function(x, y){ return x - y; };
+    // 1) Cartões de cobertura: divide as dezenas embaralhadas em blocos de k.
+    var emb = embaralhar(pool.slice()), m = Math.ceil(n / k);
+    for (var b = 0; b < Math.min(m, qtd); b++) {
+      var card = emb.slice(b * k, b * k + k);
+      if (card.length < k) {
+        // Último bloco incompleto: completa com dezenas sorteadas de outros blocos.
+        var resto = embaralhar(pool.filter(function(x){ return card.indexOf(x) === -1; }));
+        card = card.concat(resto.slice(0, k - card.length));
+      }
+      card.sort(asc); cobertura.push(card); vistos.add(chave(card));
+    }
+    // 2) Cartões restantes, todos diferentes entre si e dos de cobertura.
+    var extras = [], falta = qtd - cobertura.length;
+    if (falta > 0) {
+      if (qtd * 2 > total) {
+        // Poucas combinações no total (< 2x a quantidade): enumera todas e embaralha.
+        var todas = [], idx = [];
+        for (var z = 0; z < k; z++) idx.push(z);
+        while (true) {
+          todas.push(idx.map(function(i){ return pool[i]; }));
+          var p = k - 1;
+          while (p >= 0 && idx[p] === n - k + p) p--;
+          if (p < 0) break;
+          idx[p]++;
+          for (var j = p + 1; j < k; j++) idx[j] = idx[j - 1] + 1;
+        }
+        extras = embaralhar(todas.filter(function(c){ return !vistos.has(chave(c)); })).slice(0, falta);
+      } else {
+        // Caso comum: sorteia e rejeita repetidas (qtd <= total/2, então a rejeição é rara).
+        while (extras.length < falta) {
+          var c = pool.slice(), pick = [];
+          for (var q = 0; q < k; q++) pick.push(c.splice(Math.floor(Math.random() * c.length), 1)[0]);
+          pick.sort(asc);
+          var ch = chave(pick);
+          if (!vistos.has(ch)) { vistos.add(ch); extras.push(pick); }
+        }
+      }
+    }
+    return embaralhar(cobertura.concat(extras));
+  }
+
+  function gerar(forcar){
     var m = $("msgGen");
     if (!pessoas.length) return msg(m, "Cadastre ao menos um participante antes de gerar cartões.", "err");
     var pool = []; pessoas.forEach(function(p){ p.dezenas.forEach(function(d){ pool.push(d); }); });
@@ -162,13 +185,18 @@
     if (!/^\d+$/.test(raw) || parseInt(raw, 10) < 1) return msg(m, "Informe uma quantidade de cartões inteira e maior que zero.", "err");
     var qtd = parseInt(raw, 10);
     if (qtd > MAX_CARTOES) return msg(m, "A quantidade máxima por geração é " + MAX_CARTOES + " cartões.", "err");
+    var minimo = Math.ceil(pool.length / tam);
+    if (qtd < minimo && !forcar) return abrirAviso(pool.length, tam, qtd, minimo);
     var total = combinacoes(pool.length, tam);
     if (qtd > total) return msg(m, "Com " + pool.length + " dezenas e cartões de " + tam + " dezenas só existem " + total.toLocaleString("pt-BR") + " combinações possíveis, mas você pediu " + qtd.toLocaleString("pt-BR") + ". Reduza a quantidade, ajuste as dezenas por cartão ou cadastre mais participantes. Nenhum cartão foi gerado.", "err");
 
     var cartoes = sortear(pool, qtd, tam);
+    var presentes = new Set();
+    cartoes.forEach(function(c){ c.forEach(function(d){ presentes.add(d); }); });
+    if (qtd >= minimo && presentes.size !== pool.length) return msg(m, "Não foi possível cobrir todas as dezenas cadastradas. Tente gerar novamente.", "err");
     ultimos = cartoes; $("exportar").disabled = false;
     pagina = 1; mostrarCartoes();
-    msg(m, qtd + (qtd === 1 ? " cartão gerado" : " cartões gerados") + " (" + tam + " dezenas cada) com sucesso, todos diferentes entre si. Passe o mouse sobre uma dezena para ver quem a escolheu.", "ok");
+    msg(m, qtd + (qtd === 1 ? " cartão gerado" : " cartões gerados") + " (" + tam + " dezenas cada) com sucesso, todos diferentes entre si" + (qtd >= minimo ? ", e cada uma das " + pool.length + " dezenas cadastradas aparece em pelo menos um cartão." : ". Atenção: apenas " + presentes.size + " das " + pool.length + " dezenas cadastradas aparecem nos cartões.") + " Passe o mouse sobre uma dezena para ver quem a escolheu.", "ok");
   }
 
   // Exibe os cartões da página atual (POR_PAGINA por página) e os controles de paginação
@@ -238,13 +266,35 @@
   }
 
   function atualizarMax(){
-    var d = pessoas.length * 2, tam = tamAtual(), el = $("maxinfo"), u = $("usarMax");
-    if (!pessoas.length) { el.textContent = "Cadastre participantes para ver o número máximo de cartões."; u.hidden = true; return; }
-    if (!tam) { el.textContent = "Informe de " + MIN_TAM + " a " + MAX_TAM + " dezenas por cartão para ver o número máximo de cartões."; u.hidden = true; return; }
+    var d = pessoas.length * 2, tam = tamAtual(), el = $("maxinfo"), u = $("usarMax"), um = $("usarMin");
+    u.hidden = true; um.hidden = true;
+    if (!pessoas.length) { el.textContent = "Cadastre participantes para ver o número máximo e mínimo de cartões."; ultimoMin = 0; return; }
+    if (!tam) { el.textContent = "Informe de " + MIN_TAM + " a " + MAX_TAM + " dezenas por cartão para ver o número máximo e mínimo de cartões."; ultimoMin = 0; return; }
     var t = combinacoes(d, tam);
-    if (!t) el.textContent = "Com " + d + " dezenas ainda não é possível formar cartões de " + tam + " dezenas. Cadastre mais participantes ou reduza as dezenas por cartão.";
-    else el.textContent = "Máximo de cartões possíveis com " + tam + " dezenas cada: " + t.toLocaleString("pt-BR") + " (" + pessoas.length + " pessoas, " + d + " dezenas). Cada geração aceita até " + MAX_CARTOES.toLocaleString("pt-BR") + " cartões.";
-    u.hidden = t < 1;
+    if (!t) { el.textContent = "Com " + d + " dezenas ainda não é possível formar cartões de " + tam + " dezenas. Cadastre mais participantes ou reduza as dezenas por cartão."; ultimoMin = 0; return; }
+    var min = Math.ceil(d / tam);
+    el.textContent = "Máximo de cartões possíveis com " + tam + " dezenas cada: " + t.toLocaleString("pt-BR") + " (" + pessoas.length + " pessoas, " + d + " dezenas). Mínimo de cartões para que todas as " + d + " dezenas apareçam: " + min + ". Cada geração aceita até " + MAX_CARTOES.toLocaleString("pt-BR") + " cartões.";
+    u.hidden = false; um.hidden = false;
+    // Preenche automaticamente a quantidade com o mínimo sempre que o mínimo muda.
+    if (min !== ultimoMin) { ultimoMin = min; $("qtd").value = min; }
+  }
+
+  // Modal de aviso: menos cartões do que o mínimo para contemplar todas as dezenas
+  function abrirAviso(nPool, tam, qtd, minimo){
+    var contempladas = Math.min(nPool, qtd * tam);
+    $("modalTexto").textContent = "Você pediu " + qtd + (qtd === 1 ? " cartão" : " cartões") + " de " + tam + " dezenas, mas há " + nPool + " dezenas cadastradas. Para que todas apareçam, são necessários pelo menos " + minimo + " cartões. Com a quantidade atual, no máximo " + contempladas + " das " + nPool + " dezenas serão contempladas.";
+    $("mdMin").textContent = "Usar o mínimo (" + minimo + ") e gerar";
+    modalRetorno = document.activeElement;
+    $("modal").hidden = false;
+    $("mdMin").focus();
+    $("mdMin").onclick = function(){ fecharAviso(); $("qtd").value = minimo; gerar(false); };
+    $("mdForcar").onclick = function(){ fecharAviso(); gerar(true); };
+    $("mdCancelar").onclick = fecharAviso;
+  }
+
+  function fecharAviso(){
+    $("modal").hidden = true;
+    if (modalRetorno && modalRetorno.focus) modalRetorno.focus();
   }
 
   function esc(s){
@@ -414,7 +464,18 @@
   };
   ["d1", "d2"].forEach(function(id){ $(id).addEventListener("input", function(){ render(); }); });
   $("add").onclick = adicionar;
-  $("gerar").onclick = gerar;
+  $("gerar").onclick = function(){ gerar(false); };
+  $("usarMin").onclick = function(){ var tam = tamAtual(); if (tam && pessoas.length * 2 >= tam) $("qtd").value = Math.ceil(pessoas.length * 2 / tam); };
+  $("modal").addEventListener("click", function(e){ if (e.target === $("modal")) fecharAviso(); });
+  document.addEventListener("keydown", function(e){
+    if ($("modal").hidden) return;
+    if (e.key === "Escape") return fecharAviso();
+    if (e.key === "Tab") {
+      var bs = [$("mdMin"), $("mdForcar"), $("mdCancelar")], i = bs.indexOf(document.activeElement);
+      e.preventDefault();
+      bs[(i + (e.shiftKey ? bs.length - 1 : 1)) % bs.length].focus();
+    }
+  });
   ["nome", "d1", "d2"].forEach(function(id){ $(id).addEventListener("keydown", function(e){ if (e.key === "Enter") adicionar(); }); });
   // ---- PWA: instalação e modo offline ----
   var evInstalar = null;
