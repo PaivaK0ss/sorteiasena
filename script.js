@@ -1,6 +1,6 @@
 (function(){
-  var MAX_PESSOAS = 30, MAX_CARTOES = 5000, MIN_TAM = 6, MAX_TAM = 20;
-  var pessoas = [], ultimos = [], dl = { save: nativeSave }, editIdx = -1;           // {nome, dezenas:[a,b]}
+  var MAX_PESSOAS = 30, MAX_CARTOES = 5000, MIN_TAM = 6, MAX_TAM = 20, POR_PAGINA = 12;
+  var pessoas = [], ultimos = [], pagina = 1, dl = { save: nativeSave }, editIdx = -1;           // {nome, dezenas:[a,b]}
   var $ = function(id){ return document.getElementById(id); };
   var pad = function(n){ return (n < 10 ? "0" : "") + n; };
 
@@ -167,16 +167,45 @@
 
     var cartoes = sortear(pool, qtd, tam);
     ultimos = cartoes; $("exportar").disabled = false;
-    var dono = usadas(), out = $("out"), frag = document.createDocumentFragment();
-    cartoes.forEach(function(c, i){
+    pagina = 1; mostrarCartoes();
+    msg(m, qtd + (qtd === 1 ? " cartão gerado" : " cartões gerados") + " (" + tam + " dezenas cada) com sucesso, todos diferentes entre si. Passe o mouse sobre uma dezena para ver quem a escolheu.", "ok");
+  }
+
+  // Exibe os cartões da página atual (POR_PAGINA por página) e os controles de paginação
+  function mostrarCartoes(foco){
+    var out = $("out"), dono = usadas(), total = ultimos.length, paginas = Math.ceil(total / POR_PAGINA);
+    if (!total) return;
+    if (pagina > paginas) pagina = paginas;
+    if (pagina < 1) pagina = 1;
+    var ini = (pagina - 1) * POR_PAGINA, fim = Math.min(ini + POR_PAGINA, total);
+    out.innerHTML = "";
+    var g = document.createElement("div"); g.className = "cards";
+    for (var i = ini; i < fim; i++) {
+      var c = ultimos[i];
       var el = document.createElement("div"); el.className = "card";
       var sm = document.createElement("small"); sm.textContent = "Cartão " + (i + 1);
       var box = document.createElement("div");
       c.forEach(function(d){ var s = document.createElement("span"); s.className = "ball"; s.textContent = pad(d); s.title = dono[d]; box.appendChild(s); });
-      el.appendChild(sm); el.appendChild(box); frag.appendChild(el);
-    });
-    out.innerHTML = ""; var g = document.createElement("div"); g.className = "cards"; g.appendChild(frag); out.appendChild(g);
-    msg(m, qtd + (qtd === 1 ? " cartão gerado" : " cartões gerados") + " (" + tam + " dezenas cada) com sucesso, todos diferentes entre si. Passe o mouse sobre uma dezena para ver quem a escolheu.", "ok");
+      el.appendChild(sm); el.appendChild(box); g.appendChild(el);
+    }
+    out.appendChild(g);
+    if (paginas > 1) {
+      var nav = document.createElement("nav"); nav.className = "pager"; nav.setAttribute("aria-label", "Paginação dos cartões");
+      var mk = function(txt, alvo, off){
+        var b = document.createElement("button"); b.type = "button"; b.className = "sec"; b.textContent = txt; b.disabled = off;
+        b.onclick = function(){ pagina = alvo; mostrarCartoes(true); };
+        return b;
+      };
+      var info = document.createElement("span"); info.setAttribute("aria-live", "polite");
+      info.textContent = "Página " + pagina + " de " + paginas + " · cartões " + (ini + 1) + " a " + fim + " de " + total.toLocaleString("pt-BR");
+      nav.appendChild(mk("« Primeira", 1, pagina === 1));
+      nav.appendChild(mk("‹ Anterior", pagina - 1, pagina === 1));
+      nav.appendChild(info);
+      nav.appendChild(mk("Próxima ›", pagina + 1, pagina === paginas));
+      nav.appendChild(mk("Última »", paginas, pagina === paginas));
+      out.appendChild(nav);
+    }
+    if (foco) $("t3").scrollIntoView({ block: "start" });
   }
 
   function nativeSave(o){
