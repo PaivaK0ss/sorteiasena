@@ -1,5 +1,5 @@
 (function(){
-  var MAX_PESSOAS = 30, MAX_CARTOES = 5000;
+  var MAX_PESSOAS = 30, MAX_CARTOES = 5000, MIN_TAM = 6, MAX_TAM = 20;
   var pessoas = [], ultimos = [], dl = { save: nativeSave }, editIdx = -1;           // {nome, dezenas:[a,b]}
   var $ = function(id){ return document.getElementById(id); };
   var pad = function(n){ return (n < 10 ? "0" : "") + n; };
@@ -101,28 +101,38 @@
     }
   }
 
-  // Número de combinações C(n,6)
-  function combinacoes(n){
-    if (n < 6) return 0;
-    var r = 1;
-    for (var i = 1; i <= 6; i++) r = r * (n - 6 + i) / i;
-    return Math.round(r);
+  // Dezenas por cartão escolhidas pela pessoa (0 se o valor for inválido)
+  function tamAtual(){
+    var v = $("tam").value.trim();
+    if (!/^\d+$/.test(v)) return 0;
+    var n = parseInt(v, 10);
+    return n >= MIN_TAM && n <= MAX_TAM ? n : 0;
+  }
+
+  // Número de combinações C(n,k), calculado com BigInt para ser exato
+  function combinacoes(n, k){
+    k = k || MIN_TAM;
+    if (n < k) return 0;
+    var r = 1n;
+    for (var i = 1; i <= k; i++) r = r * BigInt(n - k + i) / BigInt(i);
+    return Number(r);
   }
 
   function chave(c){ return c.join("-"); }
 
-  function sortear(pool, qtd){
-    var total = combinacoes(pool.length), resultado = [], vistos = new Set();
+  function sortear(pool, qtd, k){
+    var n = pool.length, total = combinacoes(n, k), resultado = [], vistos = new Set();
     if (qtd * 2 > total) {
       // Poucas combinações no total (< 2x a quantidade): enumera todas e embaralha.
-      var todas = [], idx = [0, 1, 2, 3, 4, 5], n = pool.length;
+      var todas = [], idx = [];
+      for (var z = 0; z < k; z++) idx.push(z);
       while (true) {
         todas.push(idx.map(function(i){ return pool[i]; }));
-        var p = 5;
-        while (p >= 0 && idx[p] === n - 6 + p) p--;
+        var p = k - 1;
+        while (p >= 0 && idx[p] === n - k + p) p--;
         if (p < 0) break;
         idx[p]++;
-        for (var j = p + 1; j < 6; j++) idx[j] = idx[j - 1] + 1;
+        for (var j = p + 1; j < k; j++) idx[j] = idx[j - 1] + 1;
       }
       for (var i = todas.length - 1; i > 0; i--) {
         var r = Math.floor(Math.random() * (i + 1)), t = todas[i]; todas[i] = todas[r]; todas[r] = t;
@@ -132,10 +142,10 @@
     // Caso comum: sorteia e rejeita repetidas (chance de repetição baixa, pois qtd <= total/2).
     while (resultado.length < qtd) {
       var c = pool.slice(), pick = [];
-      for (var q = 0; q < 6; q++) pick.push(c.splice(Math.floor(Math.random() * c.length), 1)[0]);
+      for (var q = 0; q < k; q++) pick.push(c.splice(Math.floor(Math.random() * c.length), 1)[0]);
       pick.sort(function(x, y){ return x - y; });
-      var k = chave(pick);
-      if (!vistos.has(k)) { vistos.add(k); resultado.push(pick); }
+      var ch = chave(pick);
+      if (!vistos.has(ch)) { vistos.add(ch); resultado.push(pick); }
     }
     return resultado;
   }
@@ -145,15 +155,17 @@
     if (!pessoas.length) return msg(m, "Cadastre ao menos um participante antes de gerar cartões.", "err");
     var pool = []; pessoas.forEach(function(p){ p.dezenas.forEach(function(d){ pool.push(d); }); });
     pool.sort(function(a, b){ return a - b; });
-    if (pool.length < 6) return msg(m, "Há apenas " + pool.length + " dezenas cadastradas. São necessárias pelo menos 6 (3 participantes) para formar um cartão.", "err");
+    var tam = tamAtual();
+    if (!tam) return msg(m, "Informe de " + MIN_TAM + " a " + MAX_TAM + " dezenas por cartão.", "err");
+    if (pool.length < tam) return msg(m, "Há apenas " + pool.length + " dezenas cadastradas, mas cada cartão terá " + tam + ". Cadastre mais participantes ou reduza as dezenas por cartão.", "err");
     var raw = $("qtd").value.trim();
     if (!/^\d+$/.test(raw) || parseInt(raw, 10) < 1) return msg(m, "Informe uma quantidade de cartões inteira e maior que zero.", "err");
     var qtd = parseInt(raw, 10);
     if (qtd > MAX_CARTOES) return msg(m, "A quantidade máxima por geração é " + MAX_CARTOES + " cartões.", "err");
-    var total = combinacoes(pool.length);
-    if (qtd > total) return msg(m, "Com " + pool.length + " dezenas só existem " + total.toLocaleString("pt-BR") + " combinações possíveis, mas você pediu " + qtd.toLocaleString("pt-BR") + ". Reduza a quantidade ou cadastre mais participantes. Nenhum cartão foi gerado.", "err");
+    var total = combinacoes(pool.length, tam);
+    if (qtd > total) return msg(m, "Com " + pool.length + " dezenas e cartões de " + tam + " dezenas só existem " + total.toLocaleString("pt-BR") + " combinações possíveis, mas você pediu " + qtd.toLocaleString("pt-BR") + ". Reduza a quantidade, ajuste as dezenas por cartão ou cadastre mais participantes. Nenhum cartão foi gerado.", "err");
 
-    var cartoes = sortear(pool, qtd);
+    var cartoes = sortear(pool, qtd, tam);
     ultimos = cartoes; $("exportar").disabled = false;
     var dono = usadas(), out = $("out"), frag = document.createDocumentFragment();
     cartoes.forEach(function(c, i){
@@ -164,7 +176,7 @@
       el.appendChild(sm); el.appendChild(box); frag.appendChild(el);
     });
     out.innerHTML = ""; var g = document.createElement("div"); g.className = "cards"; g.appendChild(frag); out.appendChild(g);
-    msg(m, qtd + (qtd === 1 ? " cartão gerado" : " cartões gerados") + " com sucesso, todos diferentes entre si. Passe o mouse sobre uma dezena para ver quem a escolheu.", "ok");
+    msg(m, qtd + (qtd === 1 ? " cartão gerado" : " cartões gerados") + " (" + tam + " dezenas cada) com sucesso, todos diferentes entre si. Passe o mouse sobre uma dezena para ver quem a escolheu.", "ok");
   }
 
   function nativeSave(o){
@@ -197,11 +209,13 @@
   }
 
   function atualizarMax(){
-    var d = pessoas.length * 2, t = combinacoes(d), el = $("maxinfo");
-    if (!pessoas.length) el.textContent = "Cadastre participantes para ver o número máximo de cartões.";
-    else if (d < 6) el.textContent = "Com " + d + " dezenas ainda não é possível formar um cartão. Cadastre pelo menos 3 participantes.";
-    else el.textContent = "Máximo de cartões possíveis: " + t.toLocaleString("pt-BR") + " (" + pessoas.length + " pessoas, " + d + " dezenas). Cada geração aceita até " + MAX_CARTOES.toLocaleString("pt-BR") + " cartões.";
-    $("usarMax").hidden = t < 1;
+    var d = pessoas.length * 2, tam = tamAtual(), el = $("maxinfo"), u = $("usarMax");
+    if (!pessoas.length) { el.textContent = "Cadastre participantes para ver o número máximo de cartões."; u.hidden = true; return; }
+    if (!tam) { el.textContent = "Informe de " + MIN_TAM + " a " + MAX_TAM + " dezenas por cartão para ver o número máximo de cartões."; u.hidden = true; return; }
+    var t = combinacoes(d, tam);
+    if (!t) el.textContent = "Com " + d + " dezenas ainda não é possível formar cartões de " + tam + " dezenas. Cadastre mais participantes ou reduza as dezenas por cartão.";
+    else el.textContent = "Máximo de cartões possíveis com " + tam + " dezenas cada: " + t.toLocaleString("pt-BR") + " (" + pessoas.length + " pessoas, " + d + " dezenas). Cada geração aceita até " + MAX_CARTOES.toLocaleString("pt-BR") + " cartões.";
+    u.hidden = t < 1;
   }
 
   function esc(s){
@@ -309,11 +323,11 @@
     if (!dl) return msg(m, "A exportação de arquivos não está disponível nesta visualização.", "err");
     var J = window.jspdf && window.jspdf.jsPDF;
     if (!J) return msg(m, "Não foi possível carregar o gerador de PDF. Verifique a conexão e tente de novo.", "err");
-    var doc = new J({ unit: "mm", format: "a4" }), W = 210, H = 297, M = 15, G = 6, colW = (W - 2 * M - G) / 2, rowH = 24, R = 4.2, y;
+    var doc = new J({ unit: "mm", format: "a4" }), W = 210, H = 297, M = 15, G = 6, colW = (W - 2 * M - G) / 2, R = 4.2, K = ultimos[0].length, linhasBola = Math.ceil(K / 6), rowH = 13.5 + 10.5 * linhasBola, y;
     doc.setFont("helvetica", "bold"); doc.setFontSize(20); doc.setTextColor(19, 128, 90);
     doc.text("Sorteia Sena", M, 20);
     doc.setFont("helvetica", "normal"); doc.setFontSize(10); doc.setTextColor(80, 80, 80);
-    doc.text(ultimos.length + (ultimos.length === 1 ? " cartão" : " cartões") + " - gerado em " + new Date().toLocaleString("pt-BR"), M, 27);
+    doc.text(ultimos.length + (ultimos.length === 1 ? " cartão" : " cartões") + " de " + K + " dezenas - gerado em " + new Date().toLocaleString("pt-BR"), M, 27);
     y = 34;
     ultimos.forEach(function(c, i){
       var col = i % 2;
@@ -325,7 +339,7 @@
       doc.text("Cartão " + (i + 1), x + 4, y + 6);
       var step = (colW - 8 - 2 * R) / 5;
       c.forEach(function(d, k){
-        var cx = x + 4 + R + k * step, cy = y + 14;
+        var cx = x + 4 + R + (k % 6) * step, cy = y + 14 + Math.floor(k / 6) * 10.5;
         doc.setFillColor(19, 128, 90); doc.circle(cx, cy, R, "F");
         doc.setFont("helvetica", "bold"); doc.setFontSize(10); doc.setTextColor(255, 255, 255);
         doc.text(pad(d), cx, cy + 1.3, { align: "center" });
@@ -356,9 +370,10 @@
   }
   $("exportar").onclick = exportar;
   $("cancel").onclick = cancelar;
+  $("tam").addEventListener("input", atualizarMax);
   $("expPart").onclick = exportarPart;
   $("impPart").onclick = function(){ $("arq").click(); };
-  $("usarMax").onclick = function(){ var t = combinacoes(pessoas.length * 2); if (t > 0) $("qtd").value = Math.min(t, MAX_CARTOES); };
+  $("usarMax").onclick = function(){ var t = combinacoes(pessoas.length * 2, tamAtual() || MIN_TAM); if (t > 0) $("qtd").value = Math.min(t, MAX_CARTOES); };
   $("arq").onchange = function(){
     var f = this.files && this.files[0], inp = this;
     if (!f) return;
